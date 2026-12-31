@@ -18,7 +18,7 @@
         pointer-events: auto;
     }
     #filter-dropdown-btn.is-open {
-        background-color: #0e3a5d;
+        background: linear-gradient(135deg, #0b2319, #0f2e22, #14532d);
     }
 
     /* Animasi Modal Data Holter (Fade Backdrop + Spring Pop-in + Unblur) */
@@ -114,7 +114,7 @@
                     onclick="toggleFilterDropdown()"
                     aria-expanded="false"
                     aria-controls="filter-dropdown-menu"
-                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-medblue hover:bg-sky-700 text-white text-xs sm:text-sm font-medium shadow-sm transition {{ $isFiltered ? 'ring-2 ring-medblue/25' : '' }}">
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#0f2e22] via-[#14532d] to-[#1e5c40] hover:from-[#0b2319] hover:via-[#114224] hover:to-[#184c35] text-white text-xs sm:text-sm font-medium shadow-sm transition {{ $isFiltered ? 'ring-2 ring-medblue/30' : '' }}">
                 <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z"/>
                 </svg>
@@ -213,7 +213,7 @@
                         Batal
                     </button>
                     <button type="submit"
-                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-medblue hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition">
+                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#0f2e22] via-[#14532d] to-[#1e5c40] hover:from-[#0b2319] hover:via-[#114224] hover:to-[#184c35] text-white text-xs font-semibold shadow-sm transition">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
                         </svg>
@@ -341,31 +341,31 @@
                 <rect x="270" y="172" width="12" height="16" rx="2" fill="#e2e8f0"/>
                 <rect x="290" y="172" width="12" height="16" rx="2" fill="#e2e8f0"/>
 
-                <rect x="86" y="42" width="168" height="170" rx="6" fill="#edf4fa" stroke="#c3d7ea" stroke-width="1.3"/>
-                <rect x="80" y="36" width="180" height="9" rx="3" fill="#dceaf7" stroke="#c3d7ea" stroke-width="1.2"/>
+                <rect x="86" y="42" width="168" height="170" rx="6" fill="#edf7f2" stroke="#c0decb" stroke-width="1.3"/>
+                <rect x="80" y="36" width="180" height="9" rx="3" fill="#daf0e4" stroke="#c0decb" stroke-width="1.2"/>
 
-                <rect x="151" y="16" width="38" height="24" rx="5" fill="#ffffff" stroke="#c3d7ea" stroke-width="1.2"/>
-                <rect x="167.5" y="21.5" width="5" height="13" rx="1" fill="#1769aa" opacity="0.75"/>
-                <rect x="163.5" y="25.5" width="13" height="5" rx="1" fill="#1769aa" opacity="0.75"/>
+                <rect x="151" y="16" width="38" height="24" rx="5" fill="#ffffff" stroke="#c0decb" stroke-width="1.2"/>
+                <rect x="167.5" y="21.5" width="5" height="13" rx="1" fill="#1e5c40" opacity="0.8"/>
+                <rect x="163.5" y="25.5" width="13" height="5" rx="1" fill="#1e5c40" opacity="0.8"/>
 
-                <rect x="104" y="60" width="18" height="20" rx="2.5" fill="#d8e8f6"/>
-                <rect x="134" y="60" width="18" height="20" rx="2.5" fill="#d8e8f6"/>
-                <rect x="188" y="60" width="18" height="20" rx="2.5" fill="#d8e8f6"/>
-                <rect x="218" y="60" width="18" height="20" rx="2.5" fill="#d8e8f6"/>
+                <rect x="104" y="60" width="18" height="20" rx="2.5" fill="#d5ece0"/>
+                <rect x="134" y="60" width="18" height="20" rx="2.5" fill="#d5ece0"/>
+                <rect x="188" y="60" width="18" height="20" rx="2.5" fill="#d5ece0"/>
+                <rect x="218" y="60" width="18" height="20" rx="2.5" fill="#d5ece0"/>
 
-                <rect x="104" y="92" width="18" height="20" rx="2.5" fill="#d8e8f6"/>
-                <rect x="134" y="92" width="18" height="20" rx="2.5" fill="#d8e8f6"/>
-                <rect x="188" y="92" width="18" height="20" rx="2.5" fill="#d8e8f6"/>
-                <rect x="218" y="92" width="18" height="20" rx="2.5" fill="#d8e8f6"/>
+                <rect x="104" y="92" width="18" height="20" rx="2.5" fill="#d5ece0"/>
+                <rect x="134" y="92" width="18" height="20" rx="2.5" fill="#d5ece0"/>
+                <rect x="188" y="92" width="18" height="20" rx="2.5" fill="#d5ece0"/>
+                <rect x="218" y="92" width="18" height="20" rx="2.5" fill="#d5ece0"/>
 
-                <rect x="104" y="124" width="18" height="20" rx="2.5" fill="#d8e8f6"/>
-                <rect x="134" y="124" width="18" height="20" rx="2.5" fill="#d8e8f6"/>
-                <rect x="188" y="124" width="18" height="20" rx="2.5" fill="#d8e8f6"/>
-                <rect x="218" y="124" width="18" height="20" rx="2.5" fill="#d8e8f6"/>
+                <rect x="104" y="124" width="18" height="20" rx="2.5" fill="#d5ece0"/>
+                <rect x="134" y="124" width="18" height="20" rx="2.5" fill="#d5ece0"/>
+                <rect x="188" y="124" width="18" height="20" rx="2.5" fill="#d5ece0"/>
+                <rect x="218" y="124" width="18" height="20" rx="2.5" fill="#d5ece0"/>
 
-                <rect x="142" y="162" width="56" height="50" rx="3" fill="#dceaf7" stroke="#c3d7ea" stroke-width="1.2"/>
-                <line x1="170" y1="162" x2="170" y2="212" stroke="#c3d7ea" stroke-width="1.2"/>
-                <rect x="134" y="156" width="72" height="7" rx="2.5" fill="#c7dcf0"/>
+                <rect x="142" y="162" width="56" height="50" rx="3" fill="#daf0e4" stroke="#c0decb" stroke-width="1.2"/>
+                <line x1="170" y1="162" x2="170" y2="212" stroke="#c0decb" stroke-width="1.2"/>
+                <rect x="134" y="156" width="72" height="7" rx="2.5" fill="#c3e2d1"/>
 
                 <line x1="8" y1="212" x2="332" y2="212" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round"/>
             </svg>
@@ -471,7 +471,7 @@
                                 Mulai catat hasil pemeriksaan BTL CardioPoint Holter ECG pertama untuk pasien.
                             </p>
                             <a href="{{ route('kardiologi.holter.create') }}"
-                               class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-medblue hover:bg-mednavy text-white rounded-xl shadow-sm transition">
+                               class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-gradient-to-r from-[#0f2e22] via-[#14532d] to-[#1e5c40] hover:from-[#0b2319] hover:via-[#114224] hover:to-[#184c35] text-white rounded-xl shadow-sm transition">
                                 <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
                                 </svg>

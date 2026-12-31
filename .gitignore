@@ -17,3 +17,6 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+/python/holter_ocr/.venv
+**/__pycache__/
+*.pyc

@@ -24,9 +24,9 @@
                         sans: ['Poppins', 'sans-serif'],
                     },
                     colors: {
-                        medblue: '#1769aa',
-                        mednavy: '#0e3a5d',
-                        meddeep: '#08243c',
+                        medblue: '#1e5c40',
+                        mednavy: '#14532d',
+                        meddeep: '#0f2e22',
                     }
                 }
             }
@@ -52,7 +52,7 @@
             transition: color 160ms ease;
         }
         .g-field:focus-within .g-icon {
-            color: #1769aa;
+            color: #1e5c40;
         }
         .g-field.has-error .g-icon {
             color: #dc2626;
@@ -73,8 +73,8 @@
             border-color: #94a3b8;
         }
         .g-input:focus {
-            border-color: #1769aa;
-            box-shadow: 0 0 0 3px rgba(23, 105, 170, 0.12);
+            border-color: #1e5c40;
+            box-shadow: 0 0 0 3px rgba(30, 92, 64, 0.14);
         }
         .g-input::placeholder {
             color: #94a3b8;
@@ -107,7 +107,7 @@
             color: #475569;
         }
         .g-input:focus + .g-label {
-            color: #1769aa;
+            color: #1e5c40;
         }
 
         /* State Validasi Error */
@@ -151,7 +151,7 @@
         .swal-rspad-popup {
             border-radius: 1.125rem !important;
             padding: 1.5rem !important;
-            box-shadow: 0 20px 40px -15px rgba(8, 36, 60, 0.22) !important;
+            box-shadow: 0 20px 40px -15px rgba(15, 46, 34, 0.22) !important;
             border: 1px solid #e2e8f0 !important;
             overflow: hidden !important;
         }
@@ -168,27 +168,27 @@
             gap: 0.625rem !important;
         }
         .swal-rspad-progress {
-            background-color: #1769aa !important;
+            background: linear-gradient(to right, #0f2e22, #14532d, #1e5c40) !important;
             height: 2.5px !important;
         }
     </style>
 </head>
 <body class="min-h-screen relative text-slate-800 antialiased flex items-center justify-center p-4 sm:p-6 overflow-x-hidden">
 
-    {{-- Background Halaman Fullscreen: Lebih Cerah & Segar --}}
-    <div class="fixed inset-0 -z-10 bg-sky-900 overflow-hidden">
+    {{-- Background Halaman Fullscreen: Gradasi Hijau Tua ke Forest Green --}}
+    <div class="fixed inset-0 -z-10 bg-[#0f2e22] overflow-hidden">
         <img src="{{ asset('images/sidebar-bg.avif') }}"
              alt=""
              onerror="this.style.display='none'"
-             class="w-full h-full object-cover blur-[6px] scale-110 opacity-65 pointer-events-none select-none">
-        <div class="absolute inset-0 bg-gradient-to-br from-medblue/65 via-sky-700/50 to-mednavy/65 pointer-events-none"></div>
+             class="w-full h-full object-cover blur-[6px] scale-110 opacity-45 pointer-events-none select-none">
+        <div class="absolute inset-0 bg-gradient-to-br from-[#0f2e22]/85 via-[#14532d]/75 to-[#1e5c40]/80 pointer-events-none"></div>
     </div>
 
     {{-- Card Login Satu Kolom Lega --}}
     <div id="login-card"
-         class="login-enter w-full max-w-[460px] bg-white rounded-2xl border border-white/70 shadow-2xl shadow-sky-950/25 overflow-hidden">
+         class="login-enter w-full max-w-[460px] bg-white rounded-2xl border border-white/70 shadow-2xl shadow-[#0f2e22]/30 overflow-hidden">
 
-        {{-- Header Card: Biru Cerah + BG Tipis yang Fade Mulus ke Putih --}}
+        {{-- Header Card: Hijau Emerald Lembut + BG Tipis yang Fade Mulus ke Putih --}}
         <header class="relative px-7 sm:px-9 pt-7 pb-10 bg-white overflow-hidden">
             {{-- Layer 1: Background Image Blur Tipis --}}
             <img src="{{ asset('images/bg-login.jpg') }}"
@@ -196,8 +196,8 @@
                  onerror="this.style.display='none'"
                  class="absolute inset-0 w-full h-full object-cover blur-[1.5px] scale-105 opacity-35 pointer-events-none select-none">
 
-            {{-- Layer 2: Tint Biru Cerah yang Melarut Halus ke Putih --}}
-            <div class="absolute inset-0 bg-gradient-to-b from-[#1769aa]/45 via-[#38bdf8]/20 to-white pointer-events-none"></div>
+            {{-- Layer 2: Tint Hijau Forest/Emerald yang Melarut Halus ke Putih --}}
+            <div class="absolute inset-0 bg-gradient-to-b from-[#14532d]/45 via-[#1e5c40]/20 to-white pointer-events-none"></div>
 
             {{-- Layer 3: Penguat Fade Bawah agar Benar-Benar Menyatu dengan Card Putih --}}
             <div class="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-white via-white/85 to-transparent pointer-events-none"></div>
@@ -206,7 +206,7 @@
             <div class="relative z-10 flex items-center justify-center gap-6">
                 <img src="{{ asset('images/logo.png') }}"
                      alt="Logo RSPAD Gatot Soebroto"
-                     class="h-12 sm:h-[54px] w-auto max-w-[62px] object-contain shrink-0 select-none drop-shadow-[0_2px_6px_rgba(14,58,93,0.18)]"
+                     class="h-12 sm:h-[54px] w-auto max-w-[62px] object-contain shrink-0 select-none drop-shadow-[0_2px_6px_rgba(15,46,34,0.18)]"
                      onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
                 <svg class="hidden w-10 h-10 text-medblue shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h3.5l2.2-6 3.6 12 2.4-6H21"/>
@@ -216,7 +216,7 @@
 
                 <img src="{{ asset('images/logo-tni.png') }}"
                      alt="Logo TNI"
-                     class="h-12 sm:h-[54px] w-auto max-w-[62px] object-contain shrink-0 select-none drop-shadow-[0_2px_6px_rgba(14,58,93,0.18)]"
+                     class="h-12 sm:h-[54px] w-auto max-w-[62px] object-contain shrink-0 select-none drop-shadow-[0_2px_6px_rgba(15,46,34,0.18)]"
                      onerror="this.style.display='none'">
             </div>
         </header>
@@ -345,7 +345,7 @@
                 <div class="pt-1">
                     <button type="submit"
                             id="btn-submit"
-                            class="w-full py-3 px-4 rounded-xl bg-medblue hover:bg-sky-700 text-white text-sm font-semibold shadow-sm shadow-medblue/25 transition flex items-center justify-center gap-2 disabled:opacity-75 disabled:cursor-not-allowed">
+                            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#0f2e22] via-[#14532d] to-[#1e5c40] hover:from-[#0b2319] hover:via-[#114224] hover:to-[#184c35] text-white text-sm font-semibold shadow-sm shadow-[#0f2e22]/25 transition flex items-center justify-center gap-2 disabled:opacity-75 disabled:cursor-not-allowed">
                         <span id="btn-spinner" class="hidden w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span>
                         <span id="btn-text">LOGIN</span>
                         <svg id="btn-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -356,8 +356,8 @@
             </form>
         </main>
 
-        {{-- Footer Card: Fade Halus dari Putih ke Biru Cerah Lembut --}}
-        <footer class="px-7 sm:px-9 pt-4 pb-5 bg-gradient-to-b from-white via-sky-50/75 to-[#dfeefb] flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+        {{-- Footer Card: Fade Halus dari Putih ke Hijau Emerald Lembut --}}
+        <footer class="px-7 sm:px-9 pt-4 pb-5 bg-gradient-to-b from-white via-emerald-50/75 to-[#d6ede1] flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
             <span>&copy; {{ date('Y') }} <span class="font-semibold text-mednavy">RSPAD Gatot Soebroto</span></span>
         </footer>
     </div>

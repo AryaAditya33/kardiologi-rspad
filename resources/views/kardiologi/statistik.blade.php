@@ -85,7 +85,7 @@
                             <span class="font-semibold text-slate-900">{{ $sinyalOptimal }} ({{ $pctOptimal }}%)</span>
                         </div>
                         <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div class="h-full bg-medblue rounded-full" style="width: {{ $pctOptimal }}%"></div>
+                            <div class="h-full bg-gradient-to-r from-[#0f2e22] via-[#14532d] to-[#1e5c40] rounded-full" style="width: {{ $pctOptimal }}%"></div>
                         </div>
                     </div>
 
@@ -95,7 +95,7 @@
                             <span class="font-semibold text-slate-900">{{ $sinyalCukup }} ({{ $pctCukup }}%)</span>
                         </div>
                         <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div class="h-full bg-mednavy/70 rounded-full" style="width: {{ $pctCukup }}%"></div>
+                            <div class="h-full bg-emerald-600/70 rounded-full" style="width: {{ $pctCukup }}%"></div>
                         </div>
                     </div>
 
@@ -144,8 +144,8 @@
                 datasets: [{
                     label: 'Jumlah Pemeriksaan',
                     data: @json($dataBulan),
-                    backgroundColor: '#1769aa',
-                    hoverBackgroundColor: '#0e3a5d',
+                    backgroundColor: '#1e5c40',
+                    hoverBackgroundColor: '#14532d',
                     borderRadius: 8,
                     maxBarThickness: 38
                 }]

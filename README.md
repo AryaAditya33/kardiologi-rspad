@@ -104,8 +104,16 @@ Fitur scan otomatis lembar hasil Holter ECG (`POST /kardiologi/holter/scan`) ter
 Buka file `.env` di root project, lalu isi variabel berikut:
 
 ```env
+GEMINI_ENABLED=true
 GEMINI_API_KEY=isi_dengan_api_key_gemini_anda
-GEMINI_MODEL=gemini-3-flash-preview
+GEMINI_MODEL=gemini-3.5-flash
+GEMINI_FALLBACK_MODELS=gemini-3.6-flash,gemini-3-flash-preview,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.7-flash,gemini-3.8-flash,gemini-flash-lite-latest,gemma-4-31b-it
+GEMINI_AUTO_DISCOVER=true
+GEMINI_TIMEOUT=25
+
+# Opsional: Provider Vision Free Tier cadangan (Groq & OpenRouter)
+GROQ_API_KEY=
+OPENROUTER_API_KEY=
 ```
 
 Setelah menyimpan perubahan pada `.env`, bersihkan cache konfigurasi Laravel agar nilai terbaru terbaca:
@@ -114,14 +122,31 @@ Setelah menyimpan perubahan pada `.env`, bersihkan cache konfigurasi Laravel aga
 php artisan config:clear
 ```
 
-### 3. Cara Kerja & Mekanisme Fallback
-Konfigurasi API dibaca melalui `config/services.php` (`services.gemini.api_key` dan `services.gemini.model`) dan diproses di `PemeriksaanHolterController::scan()`:
+### 3. Opsi & Strategi Multi-AI Vision Free Tier (Failover Berlapis)
+Konfigurasi AI dibaca melalui `config/services.php` dan diproses oleh `PemeriksaanHolterController::scan()` dengan **5 lapis pengamanan (failover)** + **auto-cooldown** agar scan tidak lambat dan tetap akurat meski salah satu model menyentuh limit harian:
 
-- **Endpoint**: `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`
-- **Header Autentikasi**: `x-goog-api-key: <GEMINI_API_KEY>`
-- **Format Respons**: JSON terstruktur (`responseMimeType: application/json`, `temperature: 0.1`) yang dipetakan langsung ke seluruh field formulir pemeriksaan Holter.
-- **Fallback Model Otomatis**: Jika model utama pada `GEMINI_MODEL` sedang sibuk atau gagal (misalnya HTTP `503`), sistem otomatis mencoba daftar model cadangan secara berurutan (`gemini-3-flash-preview`, `gemini-3.5-flash-lite`, `gemini-3.6-flash`, `gemini-3.1-flash-lite`). Jika API key ditolak (`400`/`401`/`403`), percobaan dihentikan segera.
-- **Fallback Pembacaan Lokal**: Apabila `GEMINI_API_KEY` belum diisi atau permintaan ke Gemini API gagal, endpoint akan mengembalikan `{ "mode": "fallback" }` sehingga browser otomatis beralih menggunakan pembacaan lokal (PDF.js / OCR browser).
+1. **Lapis 1 — Multi-Model Google Gemini Free Tier (`GEMINI_MODEL` & `GEMINI_FALLBACK_MODELS`)**
+   - Setiap seri model Gemini (`gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3-flash-preview`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3.7-flash`, `gemini-3.8-flash`, `gemma-4-31b-it`) memiliki kuota Free Tier terpisah.
+   - Jika satu model terkena `429` (rate limit/kuota harian), `503` (padat), atau `404` (deprecated), backend otomatis menandai model tersebut dalam **cache cooldown** dan langsung berpindah ke model berikutnya tanpa membuang waktu.
+   - Mendukung opsional `GEMINI_API_KEYS=key1,key2` jika ingin menambahkan lebih dari satu API key.
+2. **Lapis 2 — Auto-Discovery Model Aktif (`GEMINI_AUTO_DISCOVER=true`)**
+   - Jika seluruh model yang tertulis di `.env` terkena `404` atau `429`, sistem otomatis memanggil `GET /v1beta/models` (di-cache 6 jam), memfilter model Vision aktif (mengecualikan `omni`, `tts`, `audio`, dan `image-generation`), lalu mencobanya secara otomatis.
+3. **Lapis 3 — Groq Vision & OpenRouter Free Tier (`GROQ_API_KEY`, `OPENROUTER_API_KEY`)**
+   - Untuk scan gambar (`JPG`, `PNG`, `WEBP`), jika seluruh pool Gemini habis kuota, backend otomatis mencoba **Groq Vision** (`meta-llama/llama-4-scout-17b-16e-instruct`, `llama-4-maverick`) lalu **OpenRouter** (`qwen/qwen2.5-vl-72b-instruct:free`, `google/gemma-3-27b-it:free`, dll.) sesuai API key yang diisi di `.env`.
+4. **Lapis 4 — Provider AI Cadangan Kustom (OpenAI-Compatible)**
+   - Mendukung endpoint OpenAI-compatible lain (seperti **Ollama lokal** `http://localhost:11434/v1` dengan `qwen2.5vl:7b`, OpenAI, atau vLLM) lewat `AI_FALLBACK_BASE_URL`, `AI_FALLBACK_API_KEY`, dan `AI_FALLBACK_MODEL`.
+5. **Lapis 5 — OCR Lokal Python (`OpenCV` + `RapidOCR` + Spatial Parser — 100% Offline)**
+   - Jika seluruh layanan Cloud AI gagal/limit atau dinonaktifkan (`GEMINI_ENABLED=false`), backend otomatis menjalankan `python/holter_ocr/holter_ocr.py` (meluruskan kertas miring, meratakan bayangan, dan membaca metrik BTL berdasarkan koordinat kolom kiri/kanan).
+   - Instalasi sekali di lingkungan lokal:
+     ```bash
+     python -m venv python/holter_ocr/.venv
+     python/holter_ocr/.venv/Scripts/pip install -r python/holter_ocr/requirements.txt
+     ```
+   - Opsional untuk mode hangat (~1–2 dtk/foto), jalankan `python/holter_ocr/.venv/Scripts/python python/holter_ocr/server.py --port 8001` lalu isi `LOCAL_OCR_HTTP_URL=http://127.0.0.1:8001/ocr` di `.env`.
+6. **Lapis 6 — Mode OCR Lokal Browser (`PDF.js` & `Tesseract.js` Multi-Zona)**
+   - Jika Python OCR tidak tersedia di server, endpoint otomatis mengembalikan `{ "mode": "fallback" }` sehingga browser menjalankan **PDF.js** (untuk PDF digital) dan **Tesseract.js** dengan normalisasi bayangan + pemisahan zona kolom BTL secara lokal.
+
+> **Info Teknis Endpoint Gemini**: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` dengan header `x-goog-api-key`, `temperature: 0.1`, dan `responseMimeType: application/json`. Jika API key ditolak (`400`/`401`/`403`), percobaan model Gemini lain langsung dihentikan agar tidak membuang waktu.
 
 ### 4. Keamanan API Key
 - **Jangan pernah** menuliskan API key secara langsung di dalam kode sumber atau mengunggah file `.env` ke GitHub.

@@ -56,16 +56,57 @@
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(imgSource, 0, 0, w, h);
 
-        // Grayscale + peningkatan kontras ringan agar teks cetak BTL lebih tajam dibaca OCR
+        // Grayscale + normalisasi pencahayaan lokal (integral image) untuk menghilangkan bayangan foto HP
         const imgData = ctx.getImageData(0, 0, w, h);
         const d = imgData.data;
-        const contrast = 1.28;
-        for (let i = 0; i < d.length; i += 4) {
-            const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            let adj = (gray - 128) * contrast + 128;
-            adj = adj < 0 ? 0 : adj > 255 ? 255 : adj;
-            d[i] = d[i + 1] = d[i + 2] = adj;
+        const n = w * h;
+        const gray = new Uint8Array(n);
+        const integral = new Float64Array((w + 1) * (h + 1));
+
+        for (let y = 0; y < h; y++) {
+            let rowSum = 0;
+            const rowOff = y * w;
+            const intRow = (y + 1) * (w + 1);
+            const prevIntRow = y * (w + 1);
+            for (let x = 0; x < w; x++) {
+                const p = (rowOff + x) * 4;
+                const g = Math.round(0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2]);
+                gray[rowOff + x] = g;
+                rowSum += g;
+                integral[intRow + x + 1] = integral[prevIntRow + x + 1] + rowSum;
+            }
         }
+
+        // Radius jendela adaptif (~3% lebar gambar, min 18px, maks 42px)
+        const radius = Math.max(18, Math.min(42, Math.round(Math.min(w, h) * 0.03)));
+        const iw = w + 1;
+
+        for (let y = 0; y < h; y++) {
+            const y1 = Math.max(0, y - radius);
+            const y2 = Math.min(h - 1, y + radius);
+            const r1 = y1 * iw;
+            const r2 = (y2 + 1) * iw;
+            const rowOff = y * w;
+
+            for (let x = 0; x < w; x++) {
+                const x1 = Math.max(0, x - radius);
+                const x2 = Math.min(w - 1, x + radius);
+                const area = (x2 - x1 + 1) * (y2 - y1 + 1);
+                const sum = integral[r2 + x2 + 1] - integral[r1 + x2 + 1] - integral[r2 + x1] + integral[r1 + x1];
+                const localMean = sum / area;
+
+                const g = gray[rowOff + x];
+                // Normalisasi bayangan lembut + kontras tajam tanpa mematahkan angka kecil
+                let norm = localMean > 10 ? (g / localMean) * 238 : g;
+                norm = (norm - 135) * 1.48 + 135;
+                if (norm > 224) norm = 255;
+                else if (norm < 0) norm = 0;
+
+                const p = (rowOff + x) * 4;
+                d[p] = d[p + 1] = d[p + 2] = norm;
+            }
+        }
+
         ctx.putImageData(imgData, 0, 0);
         return canvas;
     }
@@ -321,27 +362,84 @@
     /* ========================
        3. OCR TESSERACT (LOKAL)
        ======================== */
+    let cachedTesseractWorker = null;
+    let cachedTesseractWorkerPromise = null;
+
+    async function getTesseractWorker() {
+        if (cachedTesseractWorker) return cachedTesseractWorker;
+        if (cachedTesseractWorkerPromise) return cachedTesseractWorkerPromise;
+
+        cachedTesseractWorkerPromise = (async () => {
+            const Tesseract = await ensureTesseract();
+            const worker = await Tesseract.createWorker('eng');
+            try {
+                await worker.setParameters({
+                    tessedit_pageseg_mode: '6',
+                    preserve_interword_spaces: '1',
+                });
+            } catch (_) {}
+            cachedTesseractWorker = worker;
+            return worker;
+        })();
+
+        try {
+            return await cachedTesseractWorkerPromise;
+        } catch (err) {
+            cachedTesseractWorkerPromise = null;
+            throw err;
+        }
+    }
+
+    function cropCanvasRegion(srcCanvas, x0Ratio, y0Ratio, x1Ratio, y1Ratio) {
+        const sw = srcCanvas.width;
+        const sh = srcCanvas.height;
+        const sx = Math.max(0, Math.floor(sw * x0Ratio));
+        const sy = Math.max(0, Math.floor(sh * y0Ratio));
+        const cw = Math.max(16, Math.min(sw - sx, Math.ceil(sw * (x1Ratio - x0Ratio))));
+        const ch = Math.max(16, Math.min(sh - sy, Math.ceil(sh * (y1Ratio - y0Ratio))));
+
+        const out = document.createElement('canvas');
+        out.width = cw;
+        out.height = ch;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(srcCanvas, sx, sy, cw, ch, 0, 0, cw, ch);
+        return out;
+    }
+
     async function runOcrOnCanvas(canvas, onProgress) {
         onProgress('Memuat mesin OCR lokal...', 25);
-        const Tesseract = await ensureTesseract();
+        const worker = await getTesseractWorker();
 
-        // Pisahkan juga sisi kiri & kanan bagian tengah halaman untuk mencegah kolom HR dan VE tercampur
-        const runOne = async (target, label, basePct, spanPct) => {
-            const res = await Tesseract.recognize(target, 'eng', {
-                logger: (m) => {
-                    if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-                        onProgress(label, Math.round(basePct + m.progress * spanPct));
-                    }
-                },
-            });
-            return res.data?.text || '';
-        };
+        // Bagi lembar BTL ke zona-zona terpisah agar kolom kiri (HR/Pauses/ST) dan kanan (VE/SVE) tidak tercampur
+        const zones = [
+            { key: 'header', label: 'Membaca header pasien...', box: [0.0, 0.0, 1.0, 0.18], pct: 36 },
+            { key: 'patient', label: 'Membaca kotak Patient Info...', box: [0.0, 0.14, 0.36, 0.36], pct: 46 },
+            { key: 'recording', label: 'Membaca kotak Recording Info...', box: [0.33, 0.14, 0.69, 0.36], pct: 56 },
+            { key: 'staff', label: 'Membaca kotak Staff & History...', box: [0.66, 0.14, 1.0, 0.36], pct: 64 },
+            { key: 'midLeft', label: 'Membaca metrik kolom kiri (HR/ST)...', box: [0.0, 0.33, 0.51, 0.82], pct: 76 },
+            { key: 'midRight', label: 'Membaca metrik kolom kanan (VE/SVE)...', box: [0.49, 0.33, 1.0, 0.82], pct: 86 },
+            { key: 'bottom', label: 'Membaca bagian bawah & footer...', box: [0.0, 0.76, 1.0, 1.0], pct: 94 },
+        ];
 
-        const fullText = await runOne(canvas, 'Membaca teks dari gambar (OCR)...', 35, 50);
+        const texts = {};
+        for (const z of zones) {
+            onProgress(z.label, z.pct);
+            const regionCanvas = cropCanvasRegion(canvas, z.box[0], z.box[1], z.box[2], z.box[3]);
+            const res = await worker.recognize(regionCanvas);
+            texts[z.key] = (res?.data?.text || '').trim();
+        }
+
+        const topCombined = [texts.header, texts.patient, texts.recording, texts.staff].filter(Boolean).join('\n');
+        const leftText = [topCombined, texts.midLeft].filter(Boolean).join('\n');
+        const rightText = [texts.midRight, texts.bottom].filter(Boolean).join('\n');
+        const fullText = [topCombined, texts.midLeft, texts.midRight, texts.bottom].filter(Boolean).join('\n');
+
         return {
             fullText,
-            leftText: fullText,
-            rightText: fullText,
+            leftText,
+            rightText,
         };
     }
 
@@ -715,17 +813,26 @@
             if (sCoup) data.ringkasan_mesin.sve.couplets = sCoup;
         }
 
-        // --- NARASI (hanya ambil dari bagian bawah setelah "Medical Findings") ---
+        // --- NARASI (fleksibel: Conclusion & Suggestion hanya dipisah jika judulnya benar-benar tertulis) ---
         const bottomArea = extractSection(text, /\bMedical\s*Findings\b/i, /\b(?:BTL\s*CardioPoint|Holter\s*Examination|Page:\s*\d+)/i);
         if (bottomArea) {
-            const mf = extractSection('__START__\n' + bottomArea, /^__START__\n/, /\b(?:Conclusion|Suggestion)\b/i);
-            if (mf && mf !== '-') data.medical_findings = mf;
+            const hasConc = /\b(?:Conclusion|Kesimpulan|Kesan)\b/i.test(bottomArea);
+            const hasSugg = /\b(?:Suggestion|Saran|Anjuran)\b/i.test(bottomArea);
+            if (hasConc || hasSugg) {
+                const mf = extractSection('__START__\n' + bottomArea, /^__START__\n/, /\b(?:Conclusion|Kesimpulan|Kesan|Suggestion|Saran|Anjuran)\b/i);
+                if (mf && mf !== '-') data.medical_findings = mf;
 
-            const conc = extractSection(bottomArea, /\bConclusion\s*:?\s*\n?/i, /\bSuggestion\b/i);
-            if (conc && conc !== '-') data.conclusion = conc;
-
-            const sugg = extractSection(bottomArea, /\bSuggestion\s*:?\s*\n?/i, null);
-            if (sugg && sugg !== '-') data.suggestion = sugg;
+                if (hasConc) {
+                    const conc = extractSection(bottomArea, /\b(?:Conclusion|Kesimpulan|Kesan)\s*:?\s*\n?/i, /\b(?:Suggestion|Saran|Anjuran)\b/i);
+                    if (conc && conc !== '-') data.conclusion = conc;
+                }
+                if (hasSugg) {
+                    const sugg = extractSection(bottomArea, /\b(?:Suggestion|Saran|Anjuran)\s*:?\s*\n?/i, null);
+                    if (sugg && sugg !== '-') data.suggestion = sugg;
+                }
+            } else if (bottomArea !== '-') {
+                data.medical_findings = bottomArea;
+            }
         }
 
         return data;
@@ -737,9 +844,9 @@
     function highlightField(el) {
         if (!el) return;
         const target = el.closest('.g-field')?.querySelector('.g-input') || el;
-        target.classList.add('!border-medblue', '!bg-sky-50/50', 'ring-2', 'ring-medblue/20');
+        target.classList.add('!border-medblue', '!bg-emerald-50/50', 'ring-2', 'ring-medblue/20');
         setTimeout(() => {
-            target.classList.remove('!border-medblue', '!bg-sky-50/50', 'ring-2', 'ring-medblue/20');
+            target.classList.remove('!border-medblue', '!bg-emerald-50/50', 'ring-2', 'ring-medblue/20');
         }, 2600);
     }
 
@@ -948,6 +1055,42 @@
         const scanUrl = box.dataset.scanUrl;
         const csrfToken = box.dataset.csrf;
         const aiEnabled = box.dataset.aiEnabled === '1';
+        const cloudAiReady = box.dataset.cloudAiReady !== undefined
+            ? box.dataset.cloudAiReady === '1'
+            : aiEnabled;
+        const localPythonReady = box.dataset.localPythonReady === '1';
+
+        const modeButtons = Array.from(box.querySelectorAll('[data-scan-mode-btn]'));
+        const modeHint = document.getElementById('holter-scan-mode-hint');
+        // Vision AI selalu menjadi opsi utama secara default selama Cloud AI siap
+        let selectedScanMode = cloudAiReady ? 'vision' : 'local';
+
+        function applyScanModeUi(mode) {
+            selectedScanMode = (mode === 'vision' && !cloudAiReady) ? 'local' : mode;
+            const activeClasses = ['bg-white', 'text-slate-800', 'shadow-xs'];
+            const inactiveClasses = ['text-slate-500', 'hover:text-slate-700'];
+
+            modeButtons.forEach((btn) => {
+                const isActive = btn.dataset.scanModeBtn === selectedScanMode;
+                btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
+                activeClasses.forEach((c) => btn.classList.toggle(c, isActive));
+                inactiveClasses.forEach((c) => btn.classList.toggle(c, !isActive));
+            });
+
+            if (modeHint) {
+                modeHint.textContent = selectedScanMode === 'vision'
+                    ? 'PDF, JPG, PNG, WEBP • Maks. 15 MB • Vision AI (Utama)'
+                    : 'PDF, JPG, PNG, WEBP • Maks. 15 MB • Sistem Lokal (Offline)';
+            }
+        }
+
+        modeButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (btn.disabled) return;
+                applyScanModeUi(btn.dataset.scanModeBtn || 'vision');
+            });
+        });
+        applyScanModeUi(selectedScanMode);
 
         const dropzone = document.getElementById('holter-scan-dropzone');
         const fileInput = document.getElementById('holter-scan-file');
@@ -966,6 +1109,85 @@
         const rawTextPre = document.getElementById('holter-scan-raw');
         const rawToggleBtn = document.getElementById('holter-scan-raw-toggle');
         const rawContainer = document.getElementById('holter-scan-raw-wrap');
+        const aiHandwritingBtn = document.getElementById('holter-ai-handwriting-btn');
+        const aiHandwritingLabel = document.getElementById('holter-ai-handwriting-label');
+        let lastScannedFile = null;
+
+        async function runAiHandwritingAssist() {
+            if (!lastScannedFile || !scanUrl || !cloudAiReady || !aiHandwritingBtn) return;
+            const prevLabel = aiHandwritingLabel?.textContent || 'Bantu Baca Tulisan & Stempel (AI)';
+            aiHandwritingBtn.disabled = true;
+            aiHandwritingBtn.classList.add('opacity-60', 'cursor-wait');
+            if (aiHandwritingLabel) aiHandwritingLabel.textContent = 'Membaca tulisan & stempel...';
+
+            try {
+                const isImg = /^image\/(jpeg|png|webp)$/i.test(lastScannedFile.type) || /\.(jpe?g|png|webp)$/i.test(lastScannedFile.name);
+                const uploadFile = isImg ? await optimizeImageForUpload(lastScannedFile) : lastScannedFile;
+                const fd = new FormData();
+                fd.append('file', uploadFile);
+                fd.append('engine_mode', 'vision');
+                fd.append('scan_scope', 'handwriting_stamp');
+
+                const res = await fetch(scanUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                    },
+                    body: fd,
+                });
+
+                const json = res.ok ? await res.json() : null;
+                if (json?.mode === 'ai' && json?.provider !== 'local-python-ocr' && json?.data) {
+                    const d = json.data;
+                    let updated = 0;
+                    if (setTextInput('#obat_rutin', d.obat_rutin)) updated++;
+                    if (setTextInput('#alasan_pemeriksaan', d.alasan_pemeriksaan)) updated++;
+                    if (setTextInput('#riwayat_medis', d.riwayat_medis)) updated++;
+                    if (setTextInput('#medical_findings', d.medical_findings)) updated++;
+                    if (setTextInput('#conclusion', d.conclusion)) updated++;
+                    if (setTextInput('#suggestion', d.suggestion)) updated++;
+                    if (setCustomSelectByValue('nama_dokter', d.nama_dokter)) updated++;
+                    if (setTextInput('#jabatan_dokter', d.jabatan_dokter)) updated++;
+                    if (setTextInput('#sip_dokter', d.sip_dokter)) updated++;
+
+                    window.rspadToast?.({
+                        title: 'Tulisan Dokter & Stempel Terbaca',
+                        text: `${updated} kolom catatan/dokter diperbarui (${json.model || 'Vision AI'})`,
+                        timer: 3600,
+                    });
+                } else {
+                    window.rspadAlert({
+                        illustration: 'notify',
+                        tag: 'Vision AI Tidak Tersedia',
+                        title: 'Gagal Membaca Tulisan Dokter',
+                        text: json?.message || 'Layanan Vision AI sedang sibuk atau mencapai batas kuota. Silakan lengkapi Medical Findings secara manual.',
+                        tone: 'amber',
+                        confirmTone: 'blue',
+                        confirmText: 'Mengerti',
+                    });
+                }
+            } catch (err) {
+                console.warn('Gagal menjalankan AI handwriting assist:', err);
+                window.rspadAlert({
+                    illustration: 'action',
+                    tag: 'Koneksi Terputus',
+                    title: 'Gagal Menghubungi Vision AI',
+                    text: 'Periksa koneksi internet Anda lalu coba lagi.',
+                    tone: 'amber',
+                    confirmTone: 'blue',
+                    confirmText: 'Mengerti',
+                });
+            } finally {
+                aiHandwritingBtn.disabled = false;
+                aiHandwritingBtn.classList.remove('opacity-60', 'cursor-wait');
+                if (aiHandwritingLabel) aiHandwritingLabel.textContent = prevLabel;
+            }
+        }
+
+        aiHandwritingBtn?.addEventListener('click', runAiHandwritingAssist);
 
         // --- Lightbox Zoom Modal ---
         const modal = document.getElementById('holter-preview-modal');
@@ -1103,11 +1325,11 @@
             progressBar.style.width = `${Math.round(currentPct)}%`;
         }
 
-        function startRealtimeTicker(useAiSteps = false) {
+        function startRealtimeTicker(useServerSteps = false, mode = 'vision') {
             stopRealtimeTicker();
             scanStartTime = performance.now();
             currentPct = 8;
-            autoEaseMode = useAiSteps;
+            autoEaseMode = useServerSteps;
             statusWrap.classList.remove('hidden');
             if (timerText) timerText.textContent = '0.0 dtk';
             if (percentText) percentText.textContent = '8%';
@@ -1119,21 +1341,34 @@
 
                 if (autoEaseMode) {
                     // Asimptotik halus menuju 90% supaya terasa hidup & realtime
-                    const target = Math.min(90, 12 + (1 - Math.exp(-elapsedSec / 6.5)) * 78);
+                    const tau = mode === 'local' ? 11.0 : 6.5;
+                    const target = Math.min(90, 12 + (1 - Math.exp(-elapsedSec / tau)) * 78);
                     if (target > currentPct) {
                         currentPct = target;
                         if (percentText) percentText.textContent = `${Math.round(currentPct)}%`;
                         progressBar.style.width = `${currentPct.toFixed(1)}%`;
                     }
 
-                    if (elapsedSec < 2.2) {
-                        statusText.textContent = 'Mengunggah dokumen ke Gemini...';
-                    } else if (elapsedSec < 6.0) {
-                        statusText.textContent = 'Membaca metrik Heart Rate, VE & SVE...';
-                    } else if (elapsedSec < 11.0) {
-                        statusText.textContent = 'Mengekstrak identitas & catatan dokter...';
+                    if (mode === 'local') {
+                        if (elapsedSec < 2.5) {
+                            statusText.textContent = 'Mengirim dokumen ke Sistem Lokal (OpenCV + RapidOCR)...';
+                        } else if (elapsedSec < 8.5) {
+                            statusText.textContent = 'Meluruskan kertas & meratakan bayangan (OpenCV)...';
+                        } else if (elapsedSec < 18.0) {
+                            statusText.textContent = 'Membaca kolom metrik Heart Rate, VE & SVE (RapidOCR)...';
+                        } else {
+                            statusText.textContent = 'Memetakan hasil pembacaan sistem lokal...';
+                        }
                     } else {
-                        statusText.textContent = 'Menyelesaikan pembacaan dokumen...';
+                        if (elapsedSec < 2.2) {
+                            statusText.textContent = 'Mengunggah dokumen ke Vision AI...';
+                        } else if (elapsedSec < 6.0) {
+                            statusText.textContent = 'Vision AI membaca metrik Heart Rate, VE & SVE...';
+                        } else if (elapsedSec < 11.0) {
+                            statusText.textContent = 'Mengekstrak identitas, stempel & catatan dokter...';
+                        } else {
+                            statusText.textContent = 'Menyelesaikan pembacaan dokumen...';
+                        }
                     }
                 }
             }, 100);
@@ -1482,7 +1717,7 @@
             if (!camBtlBox) return;
             camBtlBox.classList.toggle('border-dashed', !detected);
             camBtlBox.classList.toggle('border-solid', detected);
-            camBtlBox.classList.toggle('border-sky-400/85', !detected);
+            camBtlBox.classList.toggle('border-emerald-300/80', !detected);
             camBtlBox.classList.toggle('bg-slate-950/35', !detected);
             camBtlBox.classList.toggle('border-emerald-400', detected);
             camBtlBox.classList.toggle('bg-emerald-500/20', detected);
@@ -2260,9 +2495,16 @@
                 }
             }
 
+            lastScannedFile = file;
+            const activeMode = selectedScanMode;
+            const shouldUseServerScan = Boolean(scanUrl) && (
+                (activeMode === 'vision' && aiEnabled)
+                || (activeMode === 'local' && localPythonReady)
+            );
+
             resultWrap.classList.add('hidden');
             rawContainer.classList.add('hidden');
-            startRealtimeTicker(aiEnabled && Boolean(scanUrl));
+            startRealtimeTicker(shouldUseServerScan, activeMode);
 
             try {
                 let extractedData = null;
@@ -2272,12 +2514,13 @@
                 let methodLabel = '';
                 let fallbackNote = '';
 
-                // 1) Jika Gemini aktif di server, kirim langsung PDF/Gambar ke backend
-                if (aiEnabled && scanUrl) {
+                // 1) Kirim ke backend (Vision AI utama atau Sistem Lokal Python sesuai pilihan user)
+                if (shouldUseServerScan) {
                     try {
                         const uploadFile = isImg ? await optimizeImageForUpload(file) : file;
                         const fd = new FormData();
                         fd.append('file', uploadFile);
+                        fd.append('engine_mode', activeMode);
 
                         const res = await fetch(scanUrl, {
                             method: 'POST',
@@ -2295,7 +2538,18 @@
                             if (json.mode === 'ai' && json.data) {
                                 extractedData = json.data;
                                 rawText = json.raw_text || JSON.stringify(json.data, null, 2);
-                                methodLabel = 'Gemini';
+                                const providerNames = {
+                                    gemini: 'Gemini',
+                                    groq: 'Groq Vision',
+                                    openrouter: 'OpenRouter',
+                                    'fallback-ai': 'AI Cadangan',
+                                    'local-python-ocr': 'OCR Python Lokal',
+                                };
+                                const baseProvider = providerNames[json.provider] || 'AI Vision';
+                                methodLabel = json.model ? `${baseProvider} · ${json.model}` : baseProvider;
+                                if (json.notice) {
+                                    fallbackNote = json.notice;
+                                }
                                 if (isPdf) {
                                     previewUrl = await renderPdfPagePreview(file);
                                     previewIsBlob = false;
@@ -2352,6 +2606,9 @@
 
                 updatePreviewSource(previewUrl, previewIsBlob, file.name);
                 rawTextPre.textContent = rawText || '(Tidak ada teks terbaca)';
+                if (aiHandwritingBtn && cloudAiReady && lastScannedFile) {
+                    aiHandwritingBtn.classList.remove('hidden');
+                }
 
                 const noteHtml = fallbackNote
                     ? ` <span class="text-amber-600">(${escapeHtml(fallbackNote)})</span>`
@@ -2419,7 +2676,7 @@
 
         rawToggleBtn?.addEventListener('click', () => {
             const hidden = rawContainer.classList.toggle('hidden');
-            rawToggleBtn.textContent = hidden ? 'Lihat Detail' : 'Sembunyikan';
+            rawToggleBtn.textContent = hidden ? 'Detail' : 'Tutup';
         });
 
         // Drag & Drop support pada seluruh card
@@ -2428,14 +2685,14 @@
                 box.addEventListener(ev, (e) => {
                     e.preventDefault();
                     box.classList.add('border-medblue', 'ring-2', 'ring-medblue/15');
-                    dropzone?.classList.add('bg-sky-50/40');
+                    dropzone?.classList.add('bg-emerald-50/40');
                 });
             });
             ['dragleave', 'drop'].forEach((ev) => {
                 box.addEventListener(ev, (e) => {
                     e.preventDefault();
                     box.classList.remove('border-medblue', 'ring-2', 'ring-medblue/15');
-                    dropzone?.classList.remove('bg-sky-50/40');
+                    dropzone?.classList.remove('bg-emerald-50/40');
                 });
             });
             box.addEventListener('drop', (e) => {

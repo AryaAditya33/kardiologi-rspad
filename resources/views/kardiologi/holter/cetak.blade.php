@@ -34,7 +34,7 @@
             font-weight: 600;
         }
         .btn-back { background: #ffffff; color: #334155; border: 1px solid #cbd5e1; }
-        .btn-print { background: #1769aa; color: #ffffff; }
+        .btn-print { background: linear-gradient(135deg, #0f2e22, #14532d, #1e5c40); color: #ffffff; }
 
         .sheet {
             width: 210mm;
@@ -278,6 +278,9 @@
             display: grid;
             grid-template-columns: 1.05fr 0.95fr;
             gap: 14px;
+        }
+        .findings-frame.findings-single {
+            grid-template-columns: 1fr;
         }
         .findings-frame .btl-legend {
             left: 7px;
@@ -736,25 +739,36 @@
                 </div>
             </div>
 
-            {{-- 5. MEDICAL FINDINGS (KIRI) & CONCLUSION + SUGGESTION (KANAN) --}}
-            <div class="findings-frame">
+            {{-- 5. MEDICAL FINDINGS (FLEKSIBEL: 1 KOLOM PENUH JIKA TANPA CONCLUSION/SUGGESTION, 2 KOLOM JIKA ADA) --}}
+            @php
+                $hasConclusion = filled(trim((string) ($holter->conclusion ?? '')));
+                $hasSuggestion = filled(trim((string) ($holter->suggestion ?? '')));
+                $hasRightNotes = $hasConclusion || $hasSuggestion;
+            @endphp
+            <div class="findings-frame {{ $hasRightNotes ? '' : 'findings-single' }}">
                 <span class="btl-legend">Medical Findings</span>
 
                 <div>
                     <div class="narrative-text">{{ $holter->medical_findings ?: '-' }}</div>
                 </div>
 
-                <div>
-                    <div class="narrative-block">
-                        <div class="narrative-title">Conclusion :</div>
-                        <div class="narrative-text">{{ $holter->conclusion ?: '-' }}</div>
-                    </div>
+                @if($hasRightNotes)
+                    <div>
+                        @if($hasConclusion)
+                            <div class="narrative-block">
+                                <div class="narrative-title">Conclusion :</div>
+                                <div class="narrative-text">{{ $holter->conclusion }}</div>
+                            </div>
+                        @endif
 
-                    <div class="narrative-block">
-                        <div class="narrative-title">Suggestion :</div>
-                        <div class="narrative-text">{{ $holter->suggestion ?: '-' }}</div>
+                        @if($hasSuggestion)
+                            <div class="narrative-block">
+                                <div class="narrative-title">Suggestion :</div>
+                                <div class="narrative-text">{{ $holter->suggestion }}</div>
+                            </div>
+                        @endif
                     </div>
-                </div>
+                @endif
             </div>
         </div>
 
