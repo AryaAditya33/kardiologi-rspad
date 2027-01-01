@@ -70,8 +70,8 @@
     }
     .g-input:focus,
     .g-field.is-open .g-input {
-        border-color: #1e5c40;
-        box-shadow: 0 0 0 3px rgba(30, 92, 64, 0.14);
+        border-color: #1769aa;
+        box-shadow: 0 0 0 3px rgba(23, 105, 170, 0.12);
     }
     .g-input::placeholder {
         color: #94a3b8;
@@ -131,7 +131,7 @@
     }
     .g-input:focus + .g-label,
     .g-field.is-open .g-label {
-        color: #1e5c40;
+        color: #1769aa;
     }
     .g-field.is-readonly .g-label {
         background: linear-gradient(to bottom, #ffffff 50%, #f8fafc 50%);
@@ -158,10 +158,10 @@
     }
     .g-field.is-open .cselect-chevron {
         transform: rotate(180deg);
-        color: #1e5c40;
+        color: #1769aa;
     }
 
-    /* Flatpickr Tema Forest Green RSPAD */
+    /* Flatpickr Tema Biru Medis RSPAD */
     .flatpickr-calendar {
         font-family: 'Poppins', sans-serif !important;
         border: 1px solid #e2e8f0 !important;
@@ -179,7 +179,7 @@
     }
     .flatpickr-months .flatpickr-prev-month:hover svg,
     .flatpickr-months .flatpickr-next-month:hover svg {
-        fill: #1e5c40 !important;
+        fill: #1769aa !important;
     }
     span.flatpickr-weekday {
         font-size: 0.72rem !important;
@@ -192,19 +192,19 @@
         color: #1e293b !important;
     }
     .flatpickr-day:hover {
-        background: #e6f4ed !important;
-        border-color: #e6f4ed !important;
-        color: #1e5c40 !important;
+        background: #e8f2fa !important;
+        border-color: #e8f2fa !important;
+        color: #1769aa !important;
     }
     .flatpickr-day.today {
-        border-color: #1e5c40 !important;
-        color: #1e5c40 !important;
+        border-color: #1769aa !important;
+        color: #1769aa !important;
         font-weight: 600;
     }
     .flatpickr-day.selected,
     .flatpickr-day.selected:hover {
-        background: #1e5c40 !important;
-        border-color: #1e5c40 !important;
+        background: #1769aa !important;
+        border-color: #1769aa !important;
         color: #ffffff !important;
         font-weight: 600;
     }
@@ -329,7 +329,7 @@
                 <input type="file" id="holter-scan-camera" accept="image/*" capture="environment" class="hidden">
 
                 <label for="holter-scan-file"
-                       class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#0f2e22] via-[#14532d] to-[#1e5c40] hover:from-[#0b2319] hover:via-[#114224] hover:to-[#184c35] text-white text-xs font-semibold shadow-sm transition">
+                       class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-medblue hover:bg-mednavy text-white text-xs font-semibold shadow-sm transition">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
                     </svg>
@@ -365,7 +365,7 @@
                         @disabled(!$cloudAiReady)
                         title="{{ $cloudAiReady ? 'Utama: Vision AI — paling akurat untuk tabel, stempel & tulisan tangan dokter' : 'API Key Vision AI belum dikonfigurasi' }}"
                         class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed {{ $cloudAiReady ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-700' }}">
-                    <svg class="w-3 h-3 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <svg class="w-3 h-3 shrink-0 text-medblue" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <path d="M12 2C12 7.523 7.523 12 2 12C7.523 12 12 16.477 12 22C12 16.477 16.477 12 22 12C16.477 12 12 7.523 12 2Z"/>
                     </svg>
                     <span>Vision AI</span>
@@ -384,6 +384,31 @@
                 </button>
             </div>
         </div>
+        <script>
+            (function () {
+                try {
+                    var box = document.getElementById('holter-scan-box');
+                    var saved = localStorage.getItem('rspad_holter_scan_mode');
+                    if (!box || (saved !== 'vision' && saved !== 'local')) return;
+                    var mode = (saved === 'vision' && box.dataset.cloudAiReady !== '1') ? 'local' : saved;
+                    box.querySelectorAll('[data-scan-mode-btn]').forEach(function (btn) {
+                        var active = btn.dataset.scanModeBtn === mode;
+                        btn.setAttribute('aria-checked', active ? 'true' : 'false');
+                        btn.classList.toggle('bg-white', active);
+                        btn.classList.toggle('text-slate-800', active);
+                        btn.classList.toggle('shadow-xs', active);
+                        btn.classList.toggle('text-slate-500', !active);
+                        btn.classList.toggle('hover:text-slate-700', !active);
+                    });
+                    var hint = document.getElementById('holter-scan-mode-hint');
+                    if (hint) {
+                        hint.textContent = mode === 'vision'
+                            ? 'PDF, JPG, PNG, WEBP • Maks. 15 MB • Vision AI (Utama)'
+                            : 'PDF, JPG, PNG, WEBP • Maks. 15 MB • Sistem Lokal (Offline)';
+                    }
+                } catch (_) {}
+            })();
+        </script>
 
         {{-- Progress Scan Realtime Modern --}}
         <div id="holter-scan-status" class="hidden border-t border-slate-100 bg-white px-5 sm:px-6 py-3">
@@ -392,9 +417,9 @@
                     <svg class="w-4 h-4 shrink-0 gemini-sparkle-anim" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <defs>
                             <linearGradient id="gemini-load-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stop-color="#0f2e22"/>
-                                <stop offset="55%" stop-color="#14532d"/>
-                                <stop offset="100%" stop-color="#10b981"/>
+                                <stop offset="0%" stop-color="#1769aa"/>
+                                <stop offset="55%" stop-color="#3b82f6"/>
+                                <stop offset="100%" stop-color="#8b5cf6"/>
                             </linearGradient>
                         </defs>
                         <path d="M12 2C12 7.523 7.523 12 2 12C7.523 12 12 16.477 12 22C12 16.477 16.477 12 22 12C16.477 12 12 7.523 12 2Z" fill="url(#gemini-load-grad)"/>
@@ -409,7 +434,7 @@
             </div>
             <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
                 <div id="holter-scan-progress"
-                     class="relative h-full bg-gradient-to-r from-[#0f2e22] via-[#14532d] to-emerald-500 rounded-full transition-all duration-200 ease-out overflow-hidden scan-progress-shimmer"
+                     class="relative h-full bg-gradient-to-r from-medblue via-sky-500 to-indigo-500 rounded-full transition-all duration-200 ease-out overflow-hidden scan-progress-shimmer"
                      style="width: 10%"></div>
             </div>
         </div>
@@ -932,8 +957,8 @@
                 <button type="button"
                         id="holter-ai-handwriting-btn"
                         title="Gunakan Vision AI khusus untuk membaca tulisan tangan dokter (Medical Findings, Reason, History) & stempel di bawah TTD tanpa mengubah angka mesin"
-                        class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-[11px] font-medium text-slate-700 hover:text-medblue transition">
-                    <svg class="w-3 h-3 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 text-[11px] font-medium text-slate-700 hover:text-medblue transition">
+                    <svg class="w-3 h-3 text-medblue shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <path d="M12 2C12 7.523 7.523 12 2 12C7.523 12 12 16.477 12 22C12 16.477 16.477 12 22 12C16.477 12 12 7.523 12 2Z"/>
                     </svg>
                     <span id="holter-ai-handwriting-label">Bantu Baca Tulisan &amp; Stempel (AI)</span>
@@ -1042,7 +1067,7 @@
             Batal
         </a>
         <button type="submit"
-                class="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold bg-gradient-to-r from-[#0f2e22] via-[#14532d] to-[#1e5c40] hover:from-[#0b2319] hover:via-[#114224] hover:to-[#184c35] text-white rounded-xl shadow-sm transition">
+                class="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold bg-medblue hover:bg-mednavy text-white rounded-xl shadow-sm transition">
             <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
             </svg>
@@ -1219,7 +1244,7 @@
 
             {{-- Kotak Target Logo BTL (dengan bayangan logo BTL asli sebagai acuan posisi) --}}
             <div id="holter-camera-btl-box"
-                 class="absolute top-[2.5%] left-[3%] w-[30%] h-[13.5%] rounded-lg border-2 border-dashed border-emerald-300/80 bg-slate-950/35 px-1.5 py-1 flex items-center justify-center transition-all duration-200">
+                 class="absolute top-[2.5%] left-[3%] w-[30%] h-[13.5%] rounded-lg border-2 border-dashed border-sky-400/85 bg-slate-950/35 px-1.5 py-1 flex items-center justify-center transition-all duration-200">
                 <img id="holter-camera-btl-ghost"
                      src="{{ asset('images/BTL_LOGO_color_RGB_Blue_Logo.png') }}"
                      alt="Panduan Logo BTL"
@@ -1232,7 +1257,7 @@
 
             {{-- Garis Scanner Bergerak --}}
             <div id="holter-camera-scanline"
-                 class="absolute left-2 right-2 h-0.5 rounded-full bg-gradient-to-r from-transparent via-emerald-400/85 to-transparent shadow-[0_0_10px_rgba(52,211,153,0.8)] camera-scanline-anim"></div>
+                 class="absolute left-2 right-2 h-0.5 rounded-full bg-gradient-to-r from-transparent via-sky-400/85 to-transparent shadow-[0_0_10px_rgba(56,189,248,0.8)] camera-scanline-anim"></div>
         </div>
 
         {{-- Efek Kilat Shutter --}}
@@ -1240,7 +1265,7 @@
 
         {{-- Loading Kamera --}}
         <div id="holter-camera-loading" class="flex flex-col items-center justify-center text-center gap-3 px-6">
-            <div class="w-10 h-10 rounded-full border-[3px] border-white/20 border-t-emerald-400 animate-spin"></div>
+            <div class="w-10 h-10 rounded-full border-[3px] border-white/20 border-t-sky-400 animate-spin"></div>
             <p class="text-xs sm:text-sm font-medium text-slate-200">Menghubungkan ke kamera...</p>
             <p class="text-[11px] text-slate-400 max-w-xs">Izinkan akses kamera pada popup browser jika diminta.</p>
         </div>
@@ -1260,7 +1285,7 @@
             </div>
             <div class="flex flex-wrap items-center justify-center gap-2 mt-1">
                 <button type="button" id="holter-camera-retry"
-                        class="px-4 py-2 rounded-xl bg-gradient-to-r from-[#0f2e22] via-[#14532d] to-[#1e5c40] hover:from-[#0b2319] hover:via-[#114224] hover:to-[#184c35] text-white text-xs font-semibold transition">
+                        class="px-4 py-2 rounded-xl bg-medblue hover:bg-sky-600 text-white text-xs font-semibold transition">
                     Coba Lagi
                 </button>
                 <button type="button" id="holter-camera-fallback-btn"
@@ -1303,7 +1328,7 @@
                                 stroke-dashoffset="194.78"
                                 class="transition-all duration-150 ease-out"/>
                     </svg>
-                    <span class="w-12 h-12 rounded-full bg-white group-hover:bg-emerald-100 transition flex items-center justify-center shadow-lg">
+                    <span class="w-12 h-12 rounded-full bg-white group-hover:bg-sky-100 transition flex items-center justify-center shadow-lg">
                         <svg class="w-5 h-5 text-slate-900" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/>
                             <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/>
@@ -1332,7 +1357,7 @@
                 <span>Foto Ulang</span>
             </button>
             <button type="button" id="holter-camera-use"
-                    class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0f2e22] via-[#14532d] to-[#1e5c40] hover:from-[#0b2319] hover:via-[#114224] hover:to-[#184c35] text-white text-xs sm:text-sm font-semibold shadow-lg transition">
+                    class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-medblue hover:bg-sky-600 text-white text-xs sm:text-sm font-semibold shadow-lg transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
                 </svg>

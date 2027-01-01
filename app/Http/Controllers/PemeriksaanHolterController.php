@@ -1227,7 +1227,9 @@ PROMPT;
                 $env['USERPROFILE'] = $userProfile;
                 $env['LOCALAPPDATA'] = getenv('LOCALAPPDATA') ?: ($userProfile . '\\AppData\\Local');
                 $env['APPDATA'] = getenv('APPDATA') ?: ($userProfile . '\\AppData\\Roaming');
-                $env['PATH'] = getenv('PATH') ?: ($sysRoot . '\\System32;' . $sysRoot);
+                $env['ProgramData'] = getenv('ProgramData') ?: ($sysDrive . '\\ProgramData');
+                $env['ComSpec'] = getenv('ComSpec') ?: ($sysRoot . '\\System32\\cmd.exe');
+                $env['PATH'] = getenv('PATH') ?: ($sysRoot . '\\System32;' . $sysRoot . ';' . $sysRoot . '\\System32\\WindowsPowerShell\\v1.0');
             }
 
             $result = Process::timeout($timeout)->env($env)->run([

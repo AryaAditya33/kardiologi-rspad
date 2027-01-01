@@ -19,7 +19,7 @@ import os
 import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from holter_ocr import get_ocr_engine, process_holter_file
+from holter_ocr import process_holter_file, warm_up_engines
 
 
 class HolterOcrHandler(BaseHTTPRequestHandler):
@@ -83,9 +83,9 @@ def main():
     parser.add_argument("--port", type=int, default=8001)
     args = parser.parse_args()
 
-    print("Memuat model RapidOCR ke memori...")
-    get_ocr_engine()
-    print(f"Holter RapidOCR Server siap di http://{args.host}:{args.port}/ocr")
+    print("Memuat mesin OCR lokal (WinRT + RapidOCR) ke memori...")
+    warm_up_engines()
+    print(f"Holter Local OCR Server siap di http://{args.host}:{args.port}/ocr")
 
     server = ThreadingHTTPServer((args.host, args.port), HolterOcrHandler)
     try:

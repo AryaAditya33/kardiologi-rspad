@@ -34,7 +34,7 @@
             font-weight: 600;
         }
         .btn-back { background: #ffffff; color: #334155; border: 1px solid #cbd5e1; }
-        .btn-print { background: linear-gradient(135deg, #0f2e22, #14532d, #1e5c40); color: #ffffff; }
+        .btn-print { background: #1769aa; color: #ffffff; }
 
         .sheet {
             width: 210mm;

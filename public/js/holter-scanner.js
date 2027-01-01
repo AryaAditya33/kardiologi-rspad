@@ -474,13 +474,16 @@
 
     function parseDateToYmd(str) {
         if (!str) return null;
+        const fixed = String(str)
+            .replace(/(?<=\d)[oO]|[oO](?=\d)/g, '0')
+            .replace(/(?<=\d)[lI](?=\d)/g, '1');
         // YYYY-MM-DD
-        let m = str.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+        let m = fixed.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
         if (m) {
             return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
         }
         // DD/MM/YYYY atau DD.MM.YYYY atau DD-MM-YYYY
-        m = str.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
+        m = fixed.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
         if (m) {
             return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
         }
@@ -489,11 +492,45 @@
 
     function parseDateTimeToYmdHi(str) {
         if (!str) return null;
-        const ymd = parseDateToYmd(str);
+        const fixed = String(str)
+            .replace(/(?<=\d)[oO]|[oO](?=\d)/g, '0')
+            .replace(/(?<=\d)[lI](?=\d)/g, '1');
+        const ymd = parseDateToYmd(fixed);
         if (!ymd) return null;
-        const tm = str.match(/(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?/);
+        let rest = fixed.replace(/\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2}/, ' ');
+        if (rest === fixed) {
+            rest = fixed.replace(/\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4}/, ' ');
+        }
+        const tm = rest.match(/(\d{1,2})[:.;](\d{2})(?:[:.;]\d{2})?/);
         const hi = tm ? `${tm[1].padStart(2, '0')}:${tm[2]}` : '00:00';
         return `${ymd} ${hi}`;
+    }
+
+    function normalizeEcgLead(raw) {
+        if (!raw) return null;
+        const s = String(raw).replace(/[\s().,;:]/g, '');
+        const map = {
+            '1': 'I', i: 'I', l: 'I', '|': 'I',
+            '11': 'II', ii: 'II', ll: 'II', il: 'II', li: 'II',
+            '111': 'III', iii: 'III', lll: 'III',
+            avr: 'aVR', avl: 'aVL', avf: 'aVF',
+            v1: 'V1', vl: 'V1', vi: 'V1',
+            v2: 'V2', v3: 'V3', v4: 'V4',
+            v5: 'V5', vs: 'V5', v6: 'V6',
+        };
+        return map[s.toLowerCase()] || (/^(?:V[1-6]|aV[RLF]|I{1,3})$/.test(s) ? s : null);
+    }
+
+    function normalizeSigmaBeatsJs(val) {
+        if (!val) return null;
+        const s = normalizeSpaces(val);
+        if (!s || /^[-—–.]$/.test(s)) return s ? '-' : null;
+        const m0 = s.match(/^([0oO\d]+)\s*[Σ∑EZOoS&£€?B3\/]\s*([0oO\d]+)\s*beats?$/i);
+        if (m0) return `${m0[1].replace(/[oO]/g, '0')} Σ ${m0[2].replace(/[oO]/g, '0')} beats`;
+        const mSp = s.match(/^([0oO\d]+)\s+([0oO\d]+)\s*beats?$/i);
+        if (mSp) return `${mSp[1].replace(/[oO]/g, '0')} Σ ${mSp[2].replace(/[oO]/g, '0')} beats`;
+        if (/^[0oO]{1,2}\s*beats?$/i.test(s)) return '0 Σ 0 beats';
+        return s;
     }
 
     function extractSection(text, startRegex, endRegex) {
@@ -557,11 +594,11 @@
         };
 
         // --- IDENTITAS PASIEN ---
-        data.no_rm = firstMatch(text, /\b(?:ID|No\.?\s*RM|MRN)\s*[:#]\s*([A-Za-z0-9\-\/]+)/i);
+        data.no_rm = firstMatch(text, /\b(?:[Il1]D|No\.?\s*RM|MRN)\s*[:#;.]?\s*([0-9][0-9\-\/]{2,19}|[A-Za-z0-9\-\/]{3,16})/i);
 
         // Nama pasien: baris sebelum "ID:" jika tidak berisi RSPAD/Hospital
         const lines = text.split('\n').map((l) => normalizeSpaces(l)).filter(Boolean);
-        const idIdx = lines.findIndex((l) => /\b(?:ID|No\.?\s*RM)\s*[:#]/i.test(l));
+        const idIdx = lines.findIndex((l) => /\b(?:[Il1]D|No\.?\s*RM)\s*[:#;.]/i.test(l));
         if (idIdx > 0) {
             const candidate = lines[idIdx - 1]
                 .replace(/RSPAD.*$/i, '')
@@ -575,11 +612,11 @@
             data.nama_pasien = firstMatch(text, /(?:Patient\s*Name|Nama\s*Pasien)\s*[:\-]\s*([^\n]+)/i);
         }
 
-        const bornRaw = firstMatch(text, /\b(?:Born|DOB|Tanggal\s*Lahir)\s*[:\-]?\s*(\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4})/i);
+        const bornRaw = firstMatch(text, /\b(?:Bo(?:rn|m)|8orn|DOB|Tanggal\s*Lahir)\s*[:\-]?\s*([0-9oOlI]{1,4}[\/\-.][0-9oOlI]{1,2}[\/\-.][0-9oOlI]{1,4})/i);
         data.tanggal_lahir = parseDateToYmd(bornRaw);
 
-        const sexRaw = firstMatch(text, /\b(?:Sex|Gender|Jenis\s*Kelamin)\s*[:\-]?\s*(Male|Female|Laki-laki|Perempuan)\b/i)
-            || firstMatch(text, /\(\s*(Male|Female)\b/i);
+        const sexRaw = firstMatch(text, /\b(?:Sex|Gender|Jenis\s*Kelamin)\s*[:\-]?\s*(Male|Female|Fernale|Fema[lI1]e|Laki-laki|Perempuan)\b/i)
+            || firstMatch(text, /\(\s*(Male|Female|Fernale|Fema[lI1]e)\b/i);
         if (sexRaw) {
             data.jenis_kelamin = /^(Male|Laki)/i.test(sexRaw) ? 'L' : 'P';
         }
@@ -587,7 +624,7 @@
         const weightRaw = firstMatch(text, /\bWeight\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*(?:kg)?/i);
         if (weightRaw) data.berat_badan = cleanNum(weightRaw);
 
-        const heightRaw = firstMatch(text, /\bHeight\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*(?:cm)?/i);
+        const heightRaw = firstMatch(text, /\bHeight\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*(?:cm|crn)?/i);
         if (heightRaw) data.tinggi_badan = cleanNum(heightRaw);
 
         const smokerRaw = firstMatch(text, /\bSmoker\s*[:\-]?\s*(Yes|No|Unknown|Tidak\s*Diketahui|Tidak|Ya)\b/i);
@@ -609,13 +646,13 @@
         if (data.riwayat_medis === '-') data.riwayat_medis = null;
 
         // --- RECORDING INFO & STAFF ---
-        const testDateRaw = firstMatch(text, /\bTest\s*Date\s*[:\-]?\s*(\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4}(?:[,\s]+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?)?)/i);
+        const testDateRaw = firstMatch(text, /\bTest\s*Date\s*[:\-]?\s*([0-9oOlI]{1,4}[\/\-.][0-9oOlI]{1,2}[\/\-.][0-9oOlI]{1,4}(?:[,\s]*[0-9oOlI]{1,2}[:.;][0-9oOlI]{2}(?:[:.;][0-9oOlI]{2})?)?)/i);
         data.tanggal_tes = parseDateTimeToYmdHi(testDateRaw);
 
-        const startRaw = firstMatch(text, /\bStart\s*[:\-]?\s*(\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4}[,\s]+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?)/i);
+        const startRaw = firstMatch(text, /\bStart\s*[:\-]?\s*([0-9oOlI]{1,4}[\/\-.][0-9oOlI]{1,2}[\/\-.][0-9oOlI]{1,4}[,\s]*[0-9oOlI]{1,2}[:.;][0-9oOlI]{2}(?:[:.;][0-9oOlI]{2})?)/i);
         data.waktu_mulai = parseDateTimeToYmdHi(startRaw);
 
-        const endRaw = firstMatch(text, /\bEnd\s*[:\-]?\s*(\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4}[,\s]+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?)/i);
+        const endRaw = firstMatch(text, /\bEnd\s*[:\-]?\s*([0-9oOlI]{1,4}[\/\-.][0-9oOlI]{1,2}[\/\-.][0-9oOlI]{1,4}[,\s]*[0-9oOlI]{1,2}[:.;][0-9oOlI]{2}(?:[:.;][0-9oOlI]{2})?)/i);
         data.waktu_selesai = parseDateTimeToYmdHi(endRaw);
 
         const leadsRaw = firstMatch(text, /\b(?:Leads|Channels)\s*[:\-]?\s*(\d{1,2})\b/i);
@@ -652,7 +689,7 @@
             if (pacedRaw) data.ringkasan_mesin.hr.paced_pct = pacedRaw.replace(/\s+%/g, '%');
         }
 
-        const hrMaxMin = hrSrc.match(/(?<!Sinus\s)\bHR\s*max\s*\/\s*min\s*[:\-]?\s*(\d{2,3})\s*\/\s*(\d{2,3})/i);
+        const hrMaxMin = hrSrc.match(/(?<!Sinus\s)\bHR\s*max\s*[\/|\\I1l\s]+m[il1rt]?n\s*[:\-]?\s*(\d{2,3})\s*[\/|\\1 ]\s*(\d{2,3})/i);
         if (hrMaxMin) {
             data.ringkasan_mesin.hr.hr_max = hrMaxMin[1];
             data.ringkasan_mesin.hr.hr_min = hrMaxMin[2];
@@ -664,21 +701,21 @@
         }
 
         // BTL mencetak "HR Avg  Ø 79 bpm" (simbol Ø bisa terbaca OCR sebagai Ø/∅/O/0/@/Q)
-        const hrAvg = firstMatch(hrSrc, /\bHR\s*(?:Avg|Mean|Average)(?!\s*\(?Awake)\s*[:\-]?\s*(?:[Ø∅O@Q0]\s+)?(\d{2,3})\s*(?:bpm)?/i);
+        const hrAvg = firstMatch(hrSrc, /\bHR\s*(?:Avg|Mean|Average)(?!\s*\(?Awake)\s*[:\-]?\s*(?:[Øø∅O@Q0]\s*)?(\d{2,3})\s*(?:bpm|bprn)?/i);
         if (hrAvg) data.ringkasan_mesin.hr.hr_avg = hrAvg;
 
-        const sinusMaxMin = hrSrc.match(/\bSinus\s*HR\s*Max\s*\/\s*Min\s*[:\-]?\s*(\d{2,3})\s*\/\s*(\d{2,3})/i);
+        const sinusMaxMin = hrSrc.match(/\bS[il1]?nus\s*HR\s*Max\s*[\/|\\I1l\s]+M[il1t]?n\s*[:\-]?\s*(\d{2,3})\s*[\/|\\1 ]\s*(\d{2,3})/i);
         if (sinusMaxMin) {
             data.ringkasan_mesin.hr.sinus_max = sinusMaxMin[1];
             data.ringkasan_mesin.hr.sinus_min = sinusMaxMin[2];
         } else {
-            const smx = firstMatch(hrSrc, /\bSinus\s*(?:HR\s*)?Max\s*[:\-]?\s*(\d{2,3})\b/i);
-            const smn = firstMatch(hrSrc, /\bSinus\s*(?:HR\s*)?Min\s*[:\-]?\s*(\d{2,3})\b/i);
+            const smx = firstMatch(hrSrc, /\bS[il1]?nus\s*(?:HR\s*)?Max\s*[:\-]?\s*(\d{2,3})\b/i);
+            const smn = firstMatch(hrSrc, /\bS[il1]?nus\s*(?:HR\s*)?Min\s*[:\-]?\s*(\d{2,3})\b/i);
             if (smx) data.ringkasan_mesin.hr.sinus_max = smx;
             if (smn) data.ringkasan_mesin.hr.sinus_min = smn;
         }
 
-        const awakeSleep = hrSrc.match(/(?:HR\s*Avg\s*\(?Awake\s*\/\s*Sleep\)?|Awake\s*\/\s*Sleep)\s*[:\-]?\s*(\d{2,3})\s*\/\s*(\d{2,3})/i);
+        const awakeSleep = hrSrc.match(/(?:HR\s*Avg\s*\(?Awake\s*[\/|\\I1l,'’]+\s*Sleep\)?|Awake\s*[\/|\\I1l,'’]+\s*Sleep)\s*[:\-]?\s*(\d{2,3})\s*[\/|\\1 ]\s*(\d{2,3})/i);
         if (awakeSleep) {
             data.ringkasan_mesin.hr.avg_awake = awakeSleep[1];
             data.ringkasan_mesin.hr.avg_sleep = awakeSleep[2];
@@ -742,29 +779,31 @@
         }
 
         // 5. ST Segment (format BTL: "0.16 mV  I", "-0.22 mV  V5")
-        const stElev = hrSrc.match(/\bST\s*Elevation\s*Max\s*[:\-]?\s*([+\-]?\d+[.,]\d+)\s*mV(?:\s*\(?\s*([IVX]{1,3}|aV[RLF]|V[1-6])\s*\)?)?/i);
+        const stElev = hrSrc.match(/\bST\s*Elevation\s*Max\s*[:\-]?\s*([+\-]?\d+[.,]\d+)\s*(?:mV|mv|rnV)?(?:\s*\(?\s*(aV[RLF]|V[1-6lIsS]|I{1,3}|1{1,3}|l{1,3})\s*\)?)?/i);
         if (stElev) {
             data.ringkasan_mesin.st.elevation_max_mv = stElev[1].replace(',', '.');
-            if (stElev[2]) data.ringkasan_mesin.st.elevation_lead = stElev[2];
+            if (stElev[2]) data.ringkasan_mesin.st.elevation_lead = normalizeEcgLead(stElev[2]) || stElev[2];
         }
-        const stDepr = hrSrc.match(/\bST\s*Depression\s*Max\s*[:\-]?\s*([+\-]?\d+[.,]\d+)\s*mV(?:\s*\(?\s*([IVX]{1,3}|aV[RLF]|V[1-6])\s*\)?)?/i);
+        const stDepr = hrSrc.match(/\bST\s*Depression\s*Max\s*[:\-]?\s*([+\-—–]?\s*\d+[.,]\d+)\s*(?:mV|mv|rnV)?(?:\s*\(?\s*(aV[RLF]|V[1-6lIsS]|I{1,3}|1{1,3}|l{1,3})\s*\)?)?/i);
         if (stDepr) {
-            data.ringkasan_mesin.st.depression_max_mv = stDepr[1].replace(',', '.');
-            if (stDepr[2]) data.ringkasan_mesin.st.depression_lead = stDepr[2];
+            let mv = stDepr[1].replace(/[—–]/g, '-').replace(/\s+/g, '').replace(',', '.');
+            if (parseFloat(mv) > 0 && !mv.startsWith('+')) mv = '-' + mv;
+            data.ringkasan_mesin.st.depression_max_mv = mv;
+            if (stDepr[2]) data.ringkasan_mesin.st.depression_lead = normalizeEcgLead(stDepr[2]) || stDepr[2];
         }
 
         // 6. Ventricular Ectopy (VE) — dukung format BTL "68 Σ 272 beats" maupun "68 / 272"
         const veSec = extractSection(right, /\bVentricular\s*Ectop(?:y|ics)\b/i, /\bSupraventricular\s*Ectop/i) || right;
-        const vTotalLine = veSec.match(/\bV\s*Total\s*[:\-]?\s*([\d\s.,]+?)(?:\s*\(\s*([<>]?\s*[\d.,]+\s*%)\s*\)|$|\n)/i);
+        const vTotalLine = veSec.match(/\bV\s*Total\s*[:\-]?\s*([\d\s.,]+?)(?:\s*\(\s*([<>‹]?\s*[\d.,]+\s*%)\s*\)|$|\n)/i);
         if (vTotalLine) {
             data.ringkasan_mesin.ve.v_total = normalizeSpaces(vTotalLine[1]);
-            if (vTotalLine[2]) data.ringkasan_mesin.ve.v_total_pct = normalizeSpaces(vTotalLine[2]).replace(/\s+/g, '');
+            if (vTotalLine[2]) data.ringkasan_mesin.ve.v_total_pct = normalizeSpaces(vTotalLine[2]).replace(/\s+/g, '').replace('‹', '<');
         }
-        const vHourMax = firstMatch(veSec, /\bV\s*\/\s*Hour\s*Max\s*[:\-]?\s*([\d\s.,]+?)(?:\s*per\s*hour|$|\n)/i);
+        const vHourMax = firstMatch(veSec, /\bV\s*[\/|\\I1l\s]*Hour\s*Max\s*[:\-]?\s*([\d\s.,]+?)(?:\s*per\s*hour|\/h|$|\n)/i);
         if (vHourMax) data.ringkasan_mesin.ve.v_hour_max = normalizeSpaces(vHourMax);
 
         const vtachEp = firstMatch(veSec, /\bV\s*Tach\s*Episodes?\s*[:\-]?\s*([^\n]+)/i);
-        if (vtachEp) data.ringkasan_mesin.ve.vtach_episodes = vtachEp;
+        if (vtachEp) data.ringkasan_mesin.ve.vtach_episodes = vtachEp.replace(/^[oO]$/, '0');
 
         const vtachFast = firstMatch(veSec, /\bV\s*Tach\s*Fastest\s*[:\-]?\s*([^\n]+)/i);
         if (vtachFast) data.ringkasan_mesin.ve.vtach_fastest = vtachFast;
@@ -772,45 +811,45 @@
         const vSeqLong = firstMatch(veSec, /\bV\s*Sequence\s*Longest\s*[:\-]?\s*([^\n]+)/i);
         if (vSeqLong) data.ringkasan_mesin.ve.v_seq_longest = vSeqLong;
 
-        const vTrip = firstMatch(veSec, /\bTriplets?\s*(?:\/\s*Runs?)?\s*[:\-]?\s*([^\n]+)/i);
-        if (vTrip) data.ringkasan_mesin.ve.triplets_runs = vTrip;
+        const vTrip = firstMatch(veSec, /\bTriplets?\s*(?:[\/|\\I1l]\s*Runs?)?\s*[:\-]?\s*([^\n]+)/i);
+        if (vTrip) data.ringkasan_mesin.ve.triplets_runs = normalizeSigmaBeatsJs(vTrip);
 
         const vCoup = firstMatch(veSec, /\bCouplets?\s*[:\-]?\s*([^\n]+)/i);
-        if (vCoup) data.ringkasan_mesin.ve.couplets = vCoup;
+        if (vCoup) data.ringkasan_mesin.ve.couplets = normalizeSigmaBeatsJs(vCoup);
 
-        const bigem = veSec.match(/\bBigeminy\s*[:\-]?\s*(\d+)\s*(?:ep(?:isodes?)?)?\s*(?:[Σ∑\/ESZ=])\s*(\d+)\s*(?:beats?)?/i);
+        const bigem = veSec.match(/\bBigeminy\s*[:\-]?\s*([0oO\d]+)\s*(?:ep(?:isodes?)?)?\s*(?:[Σ∑\/ESZ=&£€? ]+)\s*([0oO\d]+)\s*(?:beats?)?/i);
         if (bigem) {
-            data.ringkasan_mesin.ve.bigeminy_ep = bigem[1];
-            data.ringkasan_mesin.ve.bigeminy_beats = bigem[2];
+            data.ringkasan_mesin.ve.bigeminy_ep = bigem[1].replace(/[oO]/g, '0');
+            data.ringkasan_mesin.ve.bigeminy_beats = bigem[2].replace(/[oO]/g, '0');
         }
-        const trigem = veSec.match(/\bTrigeminy\s*[:\-]?\s*(\d+)\s*(?:ep(?:isodes?)?)?\s*(?:[Σ∑\/ESZ=])\s*(\d+)\s*(?:beats?)?/i);
+        const trigem = veSec.match(/\bTrigeminy\s*[:\-]?\s*([0oO\d]+)\s*(?:ep(?:isodes?)?)?\s*(?:[Σ∑\/ESZ=&£€? ]+)\s*([0oO\d]+)\s*(?:beats?)?/i);
         if (trigem) {
-            data.ringkasan_mesin.ve.trigeminy_ep = trigem[1];
-            data.ringkasan_mesin.ve.trigeminy_beats = trigem[2];
+            data.ringkasan_mesin.ve.trigeminy_ep = trigem[1].replace(/[oO]/g, '0');
+            data.ringkasan_mesin.ve.trigeminy_beats = trigem[2].replace(/[oO]/g, '0');
         }
 
         // 7. Supraventricular Ectopy (SVE)
         const sveSec = extractSection(right, /\bSupraventricular\s*Ectop(?:y|ics)\b/i, /\b(?:Medical\s*Findings|Dr\.|SIP\.|BTL\s*CardioPoint|$)/i) || '';
         if (sveSec) {
-            const sAllLine = sveSec.match(/\bS\s*All\s*[:\-]?\s*([\d\s.,]+?)(?:\s*\(\s*([<>]?\s*[\d.,]+\s*%)\s*\)|$|\n)/i);
+            const sAllLine = sveSec.match(/\b[S5]\s*\.?\s*A[lI1n]{2}\s*[:\-]?\s*([\d\s.,]+?)(?:\s*\(\s*([<>‹]?\s*[\d.,]+\s*%)\s*\)|$|\n)/i);
             if (sAllLine) {
                 data.ringkasan_mesin.sve.s_all = normalizeSpaces(sAllLine[1]);
-                if (sAllLine[2]) data.ringkasan_mesin.sve.s_all_pct = normalizeSpaces(sAllLine[2]).replace(/\s+/g, '');
+                if (sAllLine[2]) data.ringkasan_mesin.sve.s_all_pct = normalizeSpaces(sAllLine[2]).replace(/\s+/g, '').replace('‹', '<');
             }
-            const svEp = firstMatch(sveSec, /\bSV\s*Tach\s*Episodes?\s*[:\-]?\s*([^\n]+)/i);
-            if (svEp) data.ringkasan_mesin.sve.svtach_episodes = svEp;
+            const svEp = firstMatch(sveSec, /\b[S5]\s*V\s*Tach\s*Episodes?\s*[:\-]?\s*([^\n]+)/i);
+            if (svEp) data.ringkasan_mesin.sve.svtach_episodes = svEp.replace(/^[oO]$/, '0');
 
-            const svFast = firstMatch(sveSec, /\bSV\s*Tach\s*Fastest\s*[:\-]?\s*([^\n]+)/i);
+            const svFast = firstMatch(sveSec, /\b[S5]\s*V\s*Tach\s*Fastest\s*[:\-]?\s*([^\n]+)/i);
             if (svFast) data.ringkasan_mesin.sve.svtach_fastest = svFast;
 
-            const sSeq = firstMatch(sveSec, /\bS\s*Sequence\s*Longest\s*[:\-]?\s*([^\n]+)/i);
+            const sSeq = firstMatch(sveSec, /\b[S5]\s*Sequence\s*Longest\s*[:\-]?\s*([^\n]+)/i);
             if (sSeq) data.ringkasan_mesin.sve.s_seq_longest = sSeq;
 
-            const sTrip = firstMatch(sveSec, /\bTriplets?\s*(?:\/\s*Runs?)?\s*[:\-]?\s*([^\n]+)/i);
-            if (sTrip) data.ringkasan_mesin.sve.triplets_runs = sTrip;
+            const sTrip = firstMatch(sveSec, /\bTriplets?\s*(?:[\/|\\I1l]\s*Runs?)?\s*[:\-]?\s*([^\n]+)/i);
+            if (sTrip) data.ringkasan_mesin.sve.triplets_runs = normalizeSigmaBeatsJs(sTrip);
 
             const sCoup = firstMatch(sveSec, /\bCouplets?\s*[:\-]?\s*([^\n]+)/i);
-            if (sCoup) data.ringkasan_mesin.sve.couplets = sCoup;
+            if (sCoup) data.ringkasan_mesin.sve.couplets = normalizeSigmaBeatsJs(sCoup);
         }
 
         // --- NARASI (fleksibel: Conclusion & Suggestion hanya dipisah jika judulnya benar-benar tertulis) ---
@@ -844,9 +883,9 @@
     function highlightField(el) {
         if (!el) return;
         const target = el.closest('.g-field')?.querySelector('.g-input') || el;
-        target.classList.add('!border-medblue', '!bg-emerald-50/50', 'ring-2', 'ring-medblue/20');
+        target.classList.add('!border-medblue', '!bg-sky-50/50', 'ring-2', 'ring-medblue/20');
         setTimeout(() => {
-            target.classList.remove('!border-medblue', '!bg-emerald-50/50', 'ring-2', 'ring-medblue/20');
+            target.classList.remove('!border-medblue', '!bg-sky-50/50', 'ring-2', 'ring-medblue/20');
         }, 2600);
     }
 
@@ -1060,13 +1099,34 @@
             : aiEnabled;
         const localPythonReady = box.dataset.localPythonReady === '1';
 
+        const SCAN_MODE_STORAGE_KEY = 'rspad_holter_scan_mode';
         const modeButtons = Array.from(box.querySelectorAll('[data-scan-mode-btn]'));
         const modeHint = document.getElementById('holter-scan-mode-hint');
-        // Vision AI selalu menjadi opsi utama secara default selama Cloud AI siap
-        let selectedScanMode = cloudAiReady ? 'vision' : 'local';
 
-        function applyScanModeUi(mode) {
+        function readSavedScanMode() {
+            try {
+                const saved = window.localStorage?.getItem(SCAN_MODE_STORAGE_KEY);
+                return (saved === 'vision' || saved === 'local') ? saved : null;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function saveScanMode(mode) {
+            try {
+                window.localStorage?.setItem(SCAN_MODE_STORAGE_KEY, mode);
+            } catch (_) {}
+        }
+
+        // Gunakan preferensi terakhir user (persisten saat refresh); default ke Vision AI selama Cloud AI siap
+        const savedMode = readSavedScanMode();
+        let selectedScanMode = savedMode || (cloudAiReady ? 'vision' : 'local');
+
+        function applyScanModeUi(mode, persist = false) {
             selectedScanMode = (mode === 'vision' && !cloudAiReady) ? 'local' : mode;
+            if (persist) {
+                saveScanMode(selectedScanMode);
+            }
             const activeClasses = ['bg-white', 'text-slate-800', 'shadow-xs'];
             const inactiveClasses = ['text-slate-500', 'hover:text-slate-700'];
 
@@ -1087,10 +1147,10 @@
         modeButtons.forEach((btn) => {
             btn.addEventListener('click', () => {
                 if (btn.disabled) return;
-                applyScanModeUi(btn.dataset.scanModeBtn || 'vision');
+                applyScanModeUi(btn.dataset.scanModeBtn || 'vision', true);
             });
         });
-        applyScanModeUi(selectedScanMode);
+        applyScanModeUi(selectedScanMode, false);
 
         const dropzone = document.getElementById('holter-scan-dropzone');
         const fileInput = document.getElementById('holter-scan-file');
@@ -1717,7 +1777,7 @@
             if (!camBtlBox) return;
             camBtlBox.classList.toggle('border-dashed', !detected);
             camBtlBox.classList.toggle('border-solid', detected);
-            camBtlBox.classList.toggle('border-emerald-300/80', !detected);
+            camBtlBox.classList.toggle('border-sky-400/85', !detected);
             camBtlBox.classList.toggle('bg-slate-950/35', !detected);
             camBtlBox.classList.toggle('border-emerald-400', detected);
             camBtlBox.classList.toggle('bg-emerald-500/20', detected);
@@ -2685,14 +2745,14 @@
                 box.addEventListener(ev, (e) => {
                     e.preventDefault();
                     box.classList.add('border-medblue', 'ring-2', 'ring-medblue/15');
-                    dropzone?.classList.add('bg-emerald-50/40');
+                    dropzone?.classList.add('bg-sky-50/40');
                 });
             });
             ['dragleave', 'drop'].forEach((ev) => {
                 box.addEventListener(ev, (e) => {
                     e.preventDefault();
                     box.classList.remove('border-medblue', 'ring-2', 'ring-medblue/15');
-                    dropzone?.classList.remove('bg-emerald-50/40');
+                    dropzone?.classList.remove('bg-sky-50/40');
                 });
             });
             box.addEventListener('drop', (e) => {

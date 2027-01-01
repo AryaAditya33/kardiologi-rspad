@@ -24,9 +24,9 @@
                         sans: ['Poppins', 'sans-serif'],
                     },
                     colors: {
-                        medblue: '#1e5c40',
-                        mednavy: '#14532d',
-                        meddeep: '#0f2e22',
+                        medblue: '#1769aa',
+                        mednavy: '#0e3a5d',
+                        meddeep: '#08243c',
                     }
                 }
             }
@@ -104,7 +104,7 @@
             transform: translateY(-50%) scaleY(1);
         }
         .nav-item.nav-active .nav-indicator {
-            background: linear-gradient(to bottom, #0f2e22, #14532d, #1e5c40);
+            background-color: #1769aa;
             transform: translateY(-50%) scaleY(1);
         }
 
@@ -124,7 +124,7 @@
             left: 0;
             height: 2.5px;
             width: 0%;
-            background: linear-gradient(to right, #0f2e22, #14532d, #1e5c40);
+            background-color: #1769aa;
             z-index: 9999;
             opacity: 0;
             transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
@@ -159,8 +159,8 @@
 
         /* Status aktif tombol Tools saat dropdown terbuka */
         #tools-dropdown-btn.is-open {
-            background: linear-gradient(135deg, #0f2e22, #14532d, #1e5c40);
-            border-color: #14532d;
+            background-color: #1769aa;
+            border-color: #1769aa;
             color: #ffffff;
         }
         #tools-dropdown-btn.is-open .tools-divider {
@@ -178,7 +178,7 @@
         .swal-rspad-popup {
             border-radius: 1.125rem !important;
             padding: 1.5rem !important;
-            box-shadow: 0 20px 40px -15px rgba(15, 46, 34, 0.18) !important;
+            box-shadow: 0 20px 40px -15px rgba(8, 36, 60, 0.18) !important;
             border: 1px solid #e2e8f0 !important;
             overflow: hidden !important;
         }
@@ -195,7 +195,7 @@
             gap: 0.625rem !important;
         }
         .swal-rspad-progress {
-            background: linear-gradient(to right, #0f2e22, #14532d, #1e5c40) !important;
+            background-color: #1769aa !important;
             height: 2.5px !important;
         }
         .swal-stage-dots {
@@ -239,9 +239,9 @@
              onclick="setMobileSidebar(false)"
              class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-30 hidden lg:hidden transition-opacity"></div>
 
-        {{-- Sidebar dengan Background sidebar-bg.avif Blur + Gradasi Hijau Tua ke Emerald/Forest Green --}}
+        {{-- Sidebar dengan Background sidebar-bg.avif Blur + Tint Biru --}}
         <aside id="sidebar"
-               class="fixed lg:relative top-0 left-0 z-40 h-full w-64 shrink-0 overflow-hidden shadow-sm transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out bg-gradient-to-b from-[#0f2e22] via-[#14532d] to-[#1e5c40]">
+               class="fixed lg:relative top-0 left-0 z-40 h-full w-64 shrink-0 overflow-hidden shadow-sm transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out bg-mednavy">
 
             {{-- Inner tetap w-64 agar konten tidak melipat saat animasi tutup/buka --}}
             <div class="sidebar-inner relative w-64 h-full flex flex-col justify-between overflow-hidden">
@@ -249,10 +249,10 @@
                 <img src="{{ asset('images/sidebar-bg.avif') }}"
                      alt=""
                      onerror="this.style.display='none'"
-                     class="absolute inset-0 w-full h-full object-cover blur-[3px] scale-110 opacity-30 pointer-events-none select-none">
+                     class="absolute inset-0 w-full h-full object-cover blur-[3px] scale-110 opacity-40 pointer-events-none select-none">
 
-                {{-- Layer 2: Gradasi Hijau Tua ke Forest Green --}}
-                <div class="absolute inset-0 bg-gradient-to-b from-[#0f2e22]/90 via-[#14532d]/85 to-[#1e5c40]/85 pointer-events-none"></div>
+                {{-- Layer 2: Tint Biru Gelap --}}
+                <div class="absolute inset-0 bg-mednavy/80 pointer-events-none"></div>
 
                 {{-- Bagian Atas Sidebar --}}
                 <div class="relative z-10 flex flex-col flex-1 min-h-0">
@@ -364,7 +364,7 @@
                                 <div class="text-xs font-semibold text-white truncate" title="{{ $userName }}">
                                     {{ $userName }}
                                 </div>
-                                <div class="text-[11px] text-emerald-200/80 truncate" title="{{ $userEmail }}">
+                                <div class="text-[11px] text-sky-200/75 truncate" title="{{ $userEmail }}">
                                     {{ $userEmail }}
                                 </div>
                             </div>
@@ -444,15 +444,15 @@
                         class="absolute right-0 mt-2 w-72 bg-white rounded-2xl border border-slate-200 shadow-lg shadow-slate-900/10 overflow-hidden z-30 origin-top-right">
 
                         {{-- Bagian Jam WIB dengan Background Gambar Blur --}}
-                        <div class="relative px-4 py-4 bg-gradient-to-br from-[#0f2e22] via-[#14532d] to-[#1e5c40] text-white overflow-hidden">
+                        <div class="relative px-4 py-4 bg-mednavy text-white overflow-hidden">
                             <img src="{{ asset('images/sidebar-bg.avif') }}"
                                 alt=""
                                 onerror="this.style.display='none'"
-                                class="absolute inset-0 w-full h-full object-cover blur-[2px] scale-110 opacity-40 pointer-events-none select-none">
-                            <div class="absolute inset-0 bg-gradient-to-br from-[#0f2e22]/85 via-[#14532d]/80 to-[#1e5c40]/80 pointer-events-none"></div>
+                                class="absolute inset-0 w-full h-full object-cover blur-[2px] scale-110 opacity-55 pointer-events-none select-none">
+                            <div class="absolute inset-0 bg-gradient-to-br from-mednavy/75 via-medblue/65 to-mednavy/80 pointer-events-none"></div>
 
                             <div class="relative z-10">
-                                <div class="flex items-center justify-between text-[11px] text-emerald-100/90">
+                                <div class="flex items-center justify-between text-[11px] text-sky-100/90">
                                     <span class="font-medium uppercase tracking-wider">Waktu Lokal</span>
                                     <span class="px-2 py-0.5 rounded bg-white/15 border border-white/25 text-white font-semibold text-[10px] backdrop-blur-sm">
                                         WIB
@@ -461,7 +461,7 @@
                                 <div id="jam-wib-waktu" class="text-2xl font-bold text-white tabular-nums tracking-tight mt-1.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.25)]">
                                     --:--:--
                                 </div>
-                                <div id="jam-wib-tanggal" class="text-xs text-emerald-100/90 mt-0.5">
+                                <div id="jam-wib-tanggal" class="text-xs text-sky-100/90 mt-0.5">
                                     Memuat tanggal...
                                 </div>
                             </div>

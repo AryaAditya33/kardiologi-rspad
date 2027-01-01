@@ -24,8 +24,8 @@
 
     const TONE_MAP = {
         blue: {
-            tag: 'text-[#1e5c40]',
-            btn: '!bg-gradient-to-r !from-[#0f2e22] !via-[#14532d] !to-[#1e5c40] hover:!brightness-110',
+            tag: 'text-[#1769aa]',
+            btn: '!bg-[#1769aa] hover:!bg-[#0e3a5d]',
         },
         danger: {
             tag: 'text-red-600',
@@ -33,7 +33,7 @@
         },
         amber: {
             tag: 'text-amber-600',
-            btn: '!bg-gradient-to-r !from-[#0f2e22] !via-[#14532d] !to-[#1e5c40] hover:!brightness-110',
+            btn: '!bg-[#1769aa] hover:!bg-[#0e3a5d]',
         },
     };
 
@@ -116,7 +116,7 @@
             html,
             width,
             background: '#ffffff',
-            backdrop: 'rgba(15, 46, 34, 0.45)',
+            backdrop: 'rgba(8, 36, 60, 0.45)',
             showConfirmButton,
             showCancelButton,
             confirmButtonText: confirmText,
@@ -179,7 +179,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                 </svg>
             </button>
-            <div class="rspad-toast-bar absolute bottom-0 left-0 h-[2.5px] bg-gradient-to-r from-[#0f2e22] via-[#14532d] to-[#1e5c40] w-full origin-left"></div>
+            <div class="rspad-toast-bar absolute bottom-0 left-0 h-[2.5px] bg-[#1769aa] w-full origin-left"></div>
         `;
 
         container.appendChild(toast);
